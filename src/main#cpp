@@ -1,0 +1,73 @@
+#include <Arduino.h>
+#include <SPI.h>
+#include <LoRa.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+// PINOUT (Same as your working display/radio config)
+#define OLED_SDA 21
+#define OLED_SCL 22
+#define OLED_RST -1
+#define SCK 5
+#define MISO 19
+#define MOSI 27
+#define SS 18
+#define RST 23
+#define DIO0 26
+#define BAND 915E6 // Match this to your Sender (868E6 or 915E6)
+
+Adafruit_SSD1306 display(128, 64, &Wire, OLED_RST);
+
+void setup() {
+  Serial.begin(115200);
+  delay(2000);
+
+  // 1. Start OLED
+  Wire.begin(OLED_SDA, OLED_SCL);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.setTextColor(WHITE);
+  display.setCursor(0,10);
+  display.println("LoRa Receiver");
+  display.display();
+
+  // 2. Start LoRa
+  SPI.begin(SCK, MISO, MOSI, SS);
+  LoRa.setPins(SS, RST, DIO0);
+
+  if (!LoRa.begin(BAND)) {
+    Serial.println("LoRa Init Failed!");
+    while (1);
+  }
+  Serial.println("LoRa Receiver Online!");
+}
+
+void loop() {
+  // Try to parse packet
+  int packetSize = LoRa.parsePacket();
+  if (packetSize) {
+    String incoming = "";
+    while (LoRa.available()) {
+      incoming += (char)LoRa.read();
+    }
+
+    // Get Signal Strength (RSSI)
+    int rssi = LoRa.packetRssi();
+
+    // Update Display
+    display.clearDisplay();
+    display.setCursor(0,0);
+    display.setTextSize(1);
+    display.println("RECV PACKET:");
+    display.setTextSize(1);
+    display.println(incoming);
+    display.setCursor(0, 40);
+    display.print("RSSI: ");
+    display.print(rssi);
+    display.display();
+
+    Serial.print("Received: ");
+    Serial.println(incoming);
+  }
+}

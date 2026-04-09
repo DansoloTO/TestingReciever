@@ -1,0 +1,70 @@
+#include <Arduino.h>
+#include <SPI.h>
+#include <LoRa.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define OLED_SDA 21
+#define OLED_SCL 22
+#define OLED_RST -1
+#define SCK 5
+#define MISO 19
+#define MOSI 27
+#define SS 18
+#define RST 23
+#define DIO0 26
+#define BAND 915E6 
+
+Adafruit_SSD1306 display(128, 64, &Wire, OLED_RST);
+
+void setup() {
+  Serial.begin(115200);
+  delay(2000);
+
+  Wire.begin(OLED_SDA, OLED_SCL);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  
+  display.clearDisplay();
+  display.setTextColor(WHITE);
+  display.setCursor(0,10);
+  display.println("LoRa RECEIVER");
+  display.println("Waiting for data...");
+  display.display();
+
+  SPI.begin(SCK, MISO, MOSI, SS);
+  LoRa.setPins(SS, RST, DIO0);
+  if (!LoRa.begin(BAND)) {
+    while (1);
+  }
+}
+
+void loop() {
+  int packetSize = LoRa.parsePacket();
+  if (packetSize) {
+    String incoming = "";
+    while (LoRa.available()) {
+      incoming += (char)LoRa.read();
+    }
+
+    // Print to VS Code Terminal
+    Serial.print("Incoming Distance: ");
+    Serial.println(incoming + " cm");
+
+    // Display on OLED
+    display.clearDisplay();
+    display.setCursor(0,0);
+    display.setTextSize(1);
+    display.println("REMOTE SENSOR:");
+    display.setTextSize(2);
+    display.setCursor(0, 25);
+    display.print(incoming);
+    display.print(" cm");
+    
+    display.setTextSize(1);
+    display.setCursor(0, 50);
+    display.print("RSSI: ");
+    display.print(LoRa.packetRssi());
+    display.display();
+  }
+}
